@@ -51,6 +51,56 @@ try {
   process.exitCode = 1;
 }
 
+// ---- Neon Dune Grand Prix: the entrant's own handover checks (written for this entry) ----
+// The kit's program above copies the game out and writes its dossier. What follows is
+// this entry's own addition: before the grader ever sees the output, prove the copy
+// is the game this repository means to enter — the page title is ours, the module
+// the page boots is present, every staged screenshot arrived — and say, in one
+// line, what was handed in. A mismatch is a warning, never a silent pass: the
+// dossier's own verdict above stays the one that decides the exit code.
+import { readFileSync, statSync } from 'node:fs';
+
+function handoverSummary(outDir: string): string {
+  const problems: string[] = [];
+  const gameDir = join(outDir, 'game');
+  const indexHtml = readFileSync(join(gameDir, 'index.html'), 'utf8');
+  if (!indexHtml.includes('<title>Neon Dune Grand Prix</title>')) {
+    problems.push('game/index.html does not carry this game\'s title');
+  }
+  if (!indexHtml.includes('./src/main.js')) {
+    problems.push('game/index.html does not boot ./src/main.js');
+  }
+  let gameFiles = 0;
+  let gameBytes = 0;
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (lstatSync(path).isDirectory()) walk(path);
+      else {
+        gameFiles += 1;
+        gameBytes += statSync(path).size;
+      }
+    }
+  };
+  walk(gameDir);
+  const shotsDir = join(outDir, 'screenshots');
+  const shotNames = existsSync(shotsDir) ? readdirSync(shotsDir).sort() : [];
+  if (shotNames.length !== 3) problems.push(`expected 3 staged screenshots, found ${shotNames.length}`);
+  const dossier = JSON.parse(readFileSync(join(outDir, 'dossier.json'), 'utf8')) as { images?: unknown[] };
+  const line = `Neon Dune Grand Prix handover: ${gameFiles} game files (${gameBytes} bytes), `
+    + `${shotNames.length} screenshots (${shotNames.join(', ')}), `
+    + `dossier images: ${Array.isArray(dossier.images) ? dossier.images.length : 0}`;
+  return problems.length === 0 ? line : `${line}\nWARNING: ${problems.join('; ')}`;
+}
+
+if (process.exitCode !== 1) {
+  try {
+    console.log(handoverSummary(out));
+  } catch (summaryErr) {
+    console.error(`handover summary failed: ${summaryErr instanceof Error ? summaryErr.message : String(summaryErr)}`);
+  }
+}
+
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
 /**
