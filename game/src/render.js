@@ -153,10 +153,40 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawParticles(state) {
+    for (const p of state.particles) {
+      const t = p.life / p.maxLife; // 0 fresh, 1 dead
+      context.fillStyle = p.kind === 'dust'
+        ? `rgba(214, 171, 107, ${(1 - t) * 0.5})`
+        : `rgba(226, 222, 216, ${(1 - t) * 0.42})`;
+      context.beginPath();
+      context.arc(p.x, p.y, p.size * (0.7 + t * 0.9), 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
   function drawCar(car) {
     context.save();
     context.translate(car.x, car.y);
     context.rotate(car.angle);
+    if (car.boosting) {
+      // Nitro flames off the tail: two flickering tongues, gold inside white-hot.
+      const flick = 0.75 + Math.random() * 0.5;
+      context.fillStyle = 'rgba(242, 140, 40, 0.85)';
+      context.beginPath();
+      context.moveTo(-22, -6);
+      context.lineTo(-22 - 26 * flick, 0);
+      context.lineTo(-22, 6);
+      context.closePath();
+      context.fill();
+      context.fillStyle = 'rgba(255, 226, 150, 0.9)';
+      context.beginPath();
+      context.moveTo(-22, -3.4);
+      context.lineTo(-22 - 15 * flick, 0);
+      context.lineTo(-22, 3.4);
+      context.closePath();
+      context.fill();
+    }
     // Wheels.
     context.fillStyle = '#17130f';
     for (const [wx, wy] of [[-14, -13], [14, -13], [-14, 13], [14, 13]]) {
@@ -214,6 +244,20 @@ export function createRenderer(canvas) {
     text(`LAST ${formatTime(lastLap ?? 0)}`, VIEW.width - 200, VIEW.height - 58, 17, MUTED);
     text(`BEST ${formatTime(bestLap)}`, VIEW.width - 200, VIEW.height - 32, 17, MUTED);
     if (player.offroad) text('OFF TRACK — SAND!', VIEW.width / 2, 52, 24, '#ffb3a7', 'center', 800);
+    // Nitro meter, bottom centre: gold fill, with the key that spends it.
+    panel(VIEW.width / 2 - 150, VIEW.height - 48, 300, 34);
+    text('NITRO', VIEW.width / 2 - 136, VIEW.height - 26, 15, MUTED, 'left', 800);
+    context.fillStyle = 'rgba(255,247,232,0.18)';
+    context.beginPath();
+    context.roundRect(VIEW.width / 2 - 62, VIEW.height - 39, 150, 12, 6);
+    context.fill();
+    if (player.boost > 0.01) {
+      context.fillStyle = player.boosting ? '#f28c28' : GOLD;
+      context.beginPath();
+      context.roundRect(VIEW.width / 2 - 62, VIEW.height - 39, 150 * player.boost, 12, 6);
+      context.fill();
+    }
+    text('SHIFT', VIEW.width / 2 + 104, VIEW.height - 26, 15, player.boost > 0.25 ? GOLD : MUTED, 'left', 800);
     drawMinimap(state);
   }
 
@@ -257,15 +301,16 @@ export function createRenderer(canvas) {
     if (countdownLeft <= 0) text('GO!', VIEW.width / 2, 220, 44, '#57d977', 'center', 800);
   }
 
-  function drawTitle(state, best) {
+  function drawTitle(state, best, difficultyLabel) {
     context.fillStyle = 'rgba(20, 12, 4, 0.45)';
     context.fillRect(0, 0, VIEW.width, VIEW.height);
     text('NEON DUNE', VIEW.width / 2, 190, 84, GOLD, 'center', 800);
     text('GRAND PRIX', VIEW.width / 2, 262, 84, TEXT, 'center', 800);
     text('Three laps of the Dune Ring against Vex, Mira and Odo.', VIEW.width / 2, 316, 24, MUTED, 'center');
-    text('Drive with ↑ ↓ ← → or WASD. Stay off the sand — it eats your speed.', VIEW.width / 2, 352, 21, MUTED, 'center');
-    text('Press Space or click to race', VIEW.width / 2, 428, 28, GOLD, 'center', 800);
-    if (best > 0) text(`Your best race: ${formatTime(best / 1000)}`, VIEW.width / 2, 472, 20, MUTED, 'center');
+    text('Drive with ↑ ↓ ← → or WASD, hold Shift for nitro. Stay off the sand — it eats your speed.', VIEW.width / 2, 352, 21, MUTED, 'center');
+    text(`Difficulty: ${difficultyLabel} — press 1 for Rookie, 2 for Pro`, VIEW.width / 2, 388, 21, TEXT, 'center');
+    text('Press Space or click to race', VIEW.width / 2, 442, 28, GOLD, 'center', 800);
+    if (best > 0) text(`Your best race: ${formatTime(best / 1000)}`, VIEW.width / 2, 486, 20, MUTED, 'center');
     void state;
   }
 
@@ -310,10 +355,11 @@ export function createRenderer(canvas) {
     context.save();
     context.translate(-camX, -camY);
     drawWorld(state);
+    drawParticles(state);
     for (const car of state.cars) drawCar(car);
     context.restore();
 
-    if (screen === SCREEN_TITLE) drawTitle(state, extra.best ?? 0);
+    if (screen === SCREEN_TITLE) drawTitle(state, extra.best ?? 0, extra.difficulty ?? 'PRO');
     else {
       drawHud(state, world);
       if (screen === SCREEN_COUNTDOWN) drawLights(extra.countdownLeft ?? 0);

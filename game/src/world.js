@@ -4,12 +4,13 @@
 // a finish order. step() advances one fixed step; the caller feeds it the player's
 // controls and reads events back as bit flags.
 
-import { CAR, RACE_LAPS, TRACK_WIDTH } from './config.js';
+import { BOOST, CAR, DIFFICULTY, RACE_LAPS, TRACK_WIDTH } from './config.js';
 import { createTrack } from './track.js';
 
 export const EVENT_LAP = 1; // the player finished a lap (not the race)
 export const EVENT_FINISH = 2; // the player finished the race
 export const EVENT_OFFROAD = 4; // the player left the asphalt this step
+export const EVENT_CRASH = 8; // the player bumped another car at speed
 
 /** The player's grid slot is last: the race is about climbing to first. */
 const GRID = [
@@ -37,10 +38,12 @@ function makeCar(def, index) {
     finished: false,
     finishTime: 0,
     steerVis: 0,
+    boost: 0, // nitro meter 0..1 (only the player's car spends it)
+    boosting: false, // the boost is firing this step (flames, engine note)
   };
 }
 
-export function createWorld(seed) {
+export function createWorld(seed, difficultyName = 'pro') {
   const track = createTrack(seed);
   const cars = GRID.map(makeCar);
   const state = {
@@ -50,6 +53,10 @@ export function createWorld(seed) {
     time: 0, // race clock, runs only while racing
     positions: [], // cars sorted by progress, best first
     running: false,
+    difficulty: DIFFICULTY[difficultyName] ?? DIFFICULTY.pro,
+    particles: [], // dust and tyre smoke, world-space, aged by step()
+    crashCooldown: 0, // seconds until the next player bump can raise EVENT_CRASH
+    playerBumped: false, // set by separateCars when a push involves the player
   };
 
   function placeOnGrid() {
@@ -72,9 +79,14 @@ export function createWorld(seed) {
       car.lapStart = 0;
       car.finished = false;
       car.finishTime = 0;
+      car.boost = car.isPlayer ? BOOST.start : 0;
+      car.boosting = false;
     }
     state.time = 0;
     state.running = false;
+    state.particles = [];
+    state.crashCooldown = 0;
+    state.playerBumped = false;
     sortPositions();
   }
 
@@ -108,9 +120,20 @@ export function createWorld(seed) {
     // Split velocity into forward and lateral parts in the new heading, kill most slide.
     let vf = car.vx * nfx + car.vy * nfy;
     let vl = car.vx * -nfy + car.vy * nfx;
+    const slide = Math.abs(vl); // remembered for tyre smoke before grip kills it
     vl *= Math.max(0, 1 - CAR.grip * dt);
 
-    if (control.throttle > 0) vf += CAR.accel * control.throttle * dt;
+    // Nitro: only the player's car carries a meter. Boosting multiplies the
+    // engine force and lifts the speed cap; the meter drains while it fires
+    // and refills the rest of the time.
+    car.boosting = Boolean(car.isPlayer && control.boost && control.throttle > 0 && car.boost > 0.01 && vf > 20);
+    if (car.isPlayer) {
+      car.boost = Math.max(0, Math.min(1, car.boost + (car.boosting ? -BOOST.drain : BOOST.regen) * dt));
+    }
+    const accelNow = CAR.accel * (car.boosting ? BOOST.accelMul : 1);
+    const capNow = car.boosting ? BOOST.maxSpeed : CAR.maxSpeed;
+
+    if (control.throttle > 0) vf += accelNow * control.throttle * dt;
     if (control.brake > 0) {
       if (vf > 8) vf -= CAR.brake * control.brake * dt;
       else vf = Math.max(-CAR.reverseMax, vf - CAR.accel * 0.55 * control.brake * dt);
@@ -120,7 +143,7 @@ export function createWorld(seed) {
       vf -= CAR.offroadDrag * Math.sign(vf) * dt * (Math.abs(vf) > 1 ? 1 : 0);
       if (vf > CAR.offroadMax) vf = Math.max(CAR.offroadMax, vf - 320 * dt);
     }
-    if (vf > CAR.maxSpeed) vf = CAR.maxSpeed;
+    if (vf > capNow) vf = capNow;
 
     car.vx = nfx * vf + -nfy * vl;
     car.vy = nfy * vf + nfx * vl;
@@ -139,6 +162,20 @@ export function createWorld(seed) {
     else if (delta > track.length / 2) delta -= track.length;
     car.progress += delta;
     car.lastDist = near.dist;
+
+    // Dust and smoke: kicked up behind the car, aged by step(). Sand throws a
+    // tan plume whenever the car is moving on it; hard sliding on asphalt
+    // smokes the tyres. Spawning is capped so a long drift cannot flood it.
+    const pace = Math.hypot(car.vx, car.vy);
+    if (state.particles.length < 260) {
+      const bx = car.x - nfx * 26;
+      const by = car.y - nfy * 26;
+      if (car.offroad && pace > 55) {
+        state.particles.push({ x: bx, y: by, vx: -car.vx * 0.12, vy: -car.vy * 0.12, life: 0, maxLife: 0.55, size: 9 + pace * 0.03, kind: 'dust' });
+      } else if (!car.offroad && slide > 42 && pace > 130) {
+        state.particles.push({ x: bx, y: by, vx: -car.vx * 0.08, vy: -car.vy * 0.08, life: 0, maxLife: 0.45, size: 7 + slide * 0.08, kind: 'smoke' });
+      }
+    }
     void speed;
   }
 
@@ -155,9 +192,15 @@ export function createWorld(seed) {
     const steer = Math.max(-1, Math.min(1, diff * 2.4));
     // Slow for sharp turns: the sharper the aim error, the less throttle.
     const sharp = Math.abs(diff);
-    const target = CAR.maxSpeed * car.skill * (sharp > 0.5 ? 0.45 : sharp > 0.28 ? 0.68 : 1);
+    // Rubber band: a rival well behind the player gains a little pace, one
+    // well ahead sheds a little, scaled by the difficulty's rubber setting —
+    // the field stays a pack to fight through, not a parade.
+    const gap = state.player.progress - car.progress;
+    const rubberMul = 1 + Math.max(-0.035, Math.min(0.05, gap * 0.000045)) * state.difficulty.rubber;
+    const target = CAR.maxSpeed * car.skill * state.difficulty.aiScale * rubberMul
+      * (sharp > 0.5 ? 0.45 : sharp > 0.28 ? 0.68 : 1);
     const vf = car.vx * Math.cos(car.angle) + car.vy * Math.sin(car.angle);
-    return { steer, throttle: vf < target ? 1 : 0, brake: vf > target + 30 ? 0.8 : 0 };
+    return { steer, throttle: vf < target ? 1 : 0, brake: vf > target + 30 ? 0.8 : 0, boost: 0 };
   }
 
   function separateCars() {
@@ -172,6 +215,7 @@ export function createWorld(seed) {
         if (d2 > 0.01 && d2 < min * min) {
           const d = Math.sqrt(d2);
           const push = ((min - d) / d) * 0.5;
+          if (a.isPlayer || b.isPlayer) state.playerBumped = true;
           a.x -= dx * push;
           a.y -= dy * push;
           b.x += dx * push;
@@ -199,12 +243,29 @@ export function createWorld(seed) {
       return events;
     }
     state.time += dt;
+    state.crashCooldown = Math.max(0, state.crashCooldown - dt);
+    state.playerBumped = false;
+    const playerPaceBefore = Math.hypot(state.player.vx, state.player.vy);
     const playerBefore = Math.floor(Math.max(0, state.player.progress) / track.length);
     for (const car of cars) {
       if (car.finished) continue;
       stepCar(car, car.isPlayer ? control : aiControl(car), dt);
     }
     separateCars();
+    if (state.playerBumped && playerPaceBefore > 85 && state.crashCooldown <= 0) {
+      events |= EVENT_CRASH;
+      state.crashCooldown = 0.4;
+    }
+    // Age the dust and smoke; dead particles are dropped in place.
+    for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+      const p = state.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) state.particles.splice(i, 1);
+      else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+    }
     for (const car of cars) {
       if (!car.finished && car.progress >= RACE_LAPS * track.length) {
         car.finished = true;

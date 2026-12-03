@@ -23,7 +23,10 @@ export function autopilot(state, car) {
   const sharp = Math.abs(diff);
   const target = CAR.maxSpeed * (sharp > 0.5 ? 0.45 : sharp > 0.28 ? 0.68 : 1);
   const vf = car.vx * Math.cos(car.angle) + car.vy * Math.sin(car.angle);
-  return { steer, throttle: vf < target ? 1 : 0, brake: vf > target + 30 ? 0.8 : 0 };
+  // Burn nitro on the straights, like a player would: the staged scenes then
+  // show the boost working, and the end scene's race is run at full pace.
+  const boost = sharp < 0.12 && car.boost > 0.35 ? 1 : 0;
+  return { steer, throttle: vf < target ? 1 : 0, brake: vf > target + 30 ? 0.8 : 0, boost };
 }
 
 const IDLE = { steer: 0, throttle: 0, brake: 0 };

@@ -32,6 +32,26 @@ export const CAR = {
   offroadDrag: 200,
 };
 
+/** Nitro boost for the player's car: hold Shift to spend the meter. */
+export const BOOST = {
+  maxSpeed: 468, // forward-speed cap while boosting (the car's own cap is CAR.maxSpeed)
+  accelMul: 1.85, // engine force multiplier while boosting
+  drain: 0.42, // meter per second while boosting
+  regen: 0.13, // meter per second while not boosting
+  start: 0.6, // meter on the grid
+};
+
+/**
+ * Difficulty: how fast the rivals run and how hard the field bunches up.
+ * `aiScale` multiplies every rival's pace; `rubber` scales the catch-up
+ * effect that speeds a trailing rival and eases a runaway leader, so the
+ * pack stays in touch instead of stringing out.
+ */
+export const DIFFICULTY = {
+  rookie: { label: 'ROOKIE', aiScale: 0.93, rubber: 0.55 },
+  pro: { label: 'PRO', aiScale: 1, rubber: 1 },
+};
+
 /** localStorage key for the player's best total race time in milliseconds. */
 export const BEST_KEY = 'neon-dune-gp-best-ms';
 

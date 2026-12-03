@@ -8,10 +8,13 @@ Neon Dune Grand Prix: an original top-down circuit racing game. Three laps of
 the Dune Ring — a desert circuit with a long west straight, a fast north sweep
 and a tight eastern hairpin — against three rival cars (Vex, Mira and Odo).
 Arcade physics: throttle, brakes, grip, and sand that eats your speed when you
-leave the asphalt. Lap counter, live speed readout, race position, lap times,
-a minimap and a chequered start/finish line that decides the results. Plain
-static files under `game/` (ES modules, no build step), fully offline in a
-desktop browser. `main.ts` is the entry program: it copies `game/` and
+leave the asphalt. A nitro boost on Shift with its own meter, dust and tyre
+smoke, synthesized engine and effects sound (WebAudio, no audio files), and
+two difficulties — Rookie and Pro — with rubber-band rivals that keep the
+field in a fighting pack. Lap counter, live speed readout, race position, lap
+times, a minimap and a chequered start/finish line that decides the results.
+Plain static files under `game/` (ES modules, no build step), fully offline
+in a desktop browser. `main.ts` is the entry program: it copies `game/` and
 `screenshots/` to the output directory and writes `dossier.json` with the
 vendored make.fun library.
 
