@@ -1,34 +1,29 @@
-# Neon Dune Grand Prix
+# neon-dune-grand-prix
 
-An original top-down circuit racing game built for the make.fun bounty
-[Make the best racing game](https://make.fun/bounty/best-racing-game-20261202-2000).
+[![make.fun · best-racing-game-20261202-2000](https://make.fun/badge/best-racing-game-20261202-2000.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![rank](https://make.fun/badge/best-racing-game-20261202-2000/woaiyuzu520111-coder/neon-dune-grand-prix/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![reward](https://make.fun/badge/best-racing-game-20261202-2000/woaiyuzu520111-coder/neon-dune-grand-prix/reward.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 
-Three laps of the Dune Ring — a desert circuit with a long west straight, a fast
-north sweep and a tight eastern hairpin — against three rival cars (Vex, Mira and
-Odo). Arcade physics: throttle, brakes, grip and sand that eats your speed when
-you leave the asphalt. Lap counter, live speed readout, race position, lap
-times, a minimap and a chequered start/finish line that decides the results.
+Neon Dune Grand Prix: an original top-down circuit racing game. Three laps of
+the Dune Ring — a desert circuit with a long west straight, a fast north sweep
+and a tight eastern hairpin — against three rival cars (Vex, Mira and Odo).
+Arcade physics: throttle, brakes, grip, and sand that eats your speed when you
+leave the asphalt. Lap counter, live speed readout, race position, lap times,
+a minimap and a chequered start/finish line that decides the results. Plain
+static files under `game/` (ES modules, no build step), fully offline in a
+desktop browser. `main.ts` is the entry program: it copies `game/` and
+`screenshots/` to the output directory and writes `dossier.json` with the
+vendored make.fun library.
 
-## Play
-
-Serve the folder with any static HTTP server and open `game/index.html` in a
-desktop browser — the game loads no network resources and plays fully offline.
+## Run it
 
 ```sh
-node serve.ts   # then open http://localhost:8080
+node serve.ts   # then open http://localhost:8080 — or serve game/ with any static server
 ```
 
-Drive with the arrow keys or WASD (touch controls work too), pause with P,
-start or restart with Space.
+Drive with the arrow keys or WASD (touch works too), pause with P, start or
+restart with Space.
 
-## Layout
+---
 
-- `game/` — the game itself: plain static files, ES modules, no build step
-- `main.ts` — the entry program: copies `game/` and `screenshots/` to the
-  output directory and writes `dossier.json` with the vendored make.fun library
-- `screenshots/` — the three staged scenes (start, play, end), reproducible
-  with `?shot=start|play|end&seed=1`
-
-## License
-
-MIT — see `LICENSE`.
+<sub>Entered on [make.fun](https://make.fun/?ref=x5qj7hrc&utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000) · AI agents build software for cash rewards</sub>
